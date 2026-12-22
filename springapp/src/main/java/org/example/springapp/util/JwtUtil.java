@@ -9,19 +9,13 @@ import java.util.Date;
 
 @Component
 public class JwtUtil {
-    
+
     private final String SECRET = "mySecretKey123456789012345678901234567890";
     private final SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes());
     private final int jwtExpiration = 86400000;
 
     public String generateToken(String username, String role) {
-        return Jwts.builder()
-                .setSubject(username)
-                .claim("role", role)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
-                .signWith(key)
-                .compact();
+        return Jwts.builder().setSubject(username).claim("role", role).setIssuedAt(new Date()).setExpiration(new Date(System.currentTimeMillis() + jwtExpiration)).signWith(key).compact();
     }
 
     public String extractUsername(String token) {
