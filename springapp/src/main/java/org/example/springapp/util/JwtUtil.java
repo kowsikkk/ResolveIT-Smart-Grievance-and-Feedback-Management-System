@@ -7,11 +7,19 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.util.Date;
 
+import org.springframework.beans.factory.annotation.Value;
+import io.jsonwebtoken.io.Decoders;
+
 @Component
 public class JwtUtil {
 
-    private final String SECRET = "mySecretKey123456789012345678901234567890";
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes());
+    private final SecretKey key;
+
+    public JwtUtil(@Value("${jwt.secret}") String secret) {
+        this.key = Keys.hmacShaKeyFor(
+                Decoders.BASE64.decode(secret)
+        );
+    }
     private final int jwtExpiration = 86400000;
 
     public String generateToken(String username, String role) {

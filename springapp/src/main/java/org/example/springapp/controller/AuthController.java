@@ -7,6 +7,7 @@ import org.example.springapp.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
@@ -23,6 +24,9 @@ public class AuthController {
     
     @Autowired
     private EmailService emailService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
     
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
@@ -34,7 +38,7 @@ public class AuthController {
         
         Optional<User> user = userRepository.findByUsername(request.username);
         
-        if (user.isPresent() && user.get().getPassword().equals(request.password) && user.get().getRole().equals(request.role)) {
+        if (user.isPresent() && passwordEncoder.matches(request.password, user.get().getPassword()) && user.get().getRole().equals(request.role)) {
             String token = jwtUtil.generateToken(user.get().getUsername(), user.get().getRole());
             return ResponseEntity.ok(new LoginResponse("Login successful", user.get().getId(), token));
         }
@@ -62,7 +66,7 @@ public class AuthController {
         
         User user = new User();
         user.setUsername(request.username);
-        user.setPassword(request.password);
+        user.setPassword(passwordEncoder.encode(request.password));
         user.setEmail(request.email);
         user.setRole(request.role);
         
