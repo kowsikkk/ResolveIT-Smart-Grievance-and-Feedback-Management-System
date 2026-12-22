@@ -203,7 +203,7 @@ const ComplaintStatus = () => {
     const isImage = imageExtensions.some(ext => fileName.toLowerCase().endsWith(ext));
     
     if (isImage) {
-      setPreviewImage(`http://localhost:8080/uploads/${fileName}`);
+      setPreviewImage(`https://resolveit-backend-kg81.onrender.com/uploads/${fileName}`);
     }
   };
 
