@@ -33,7 +33,10 @@ import com.itextpdf.text.pdf.PdfWriter;
 
 @RestController
 @RequestMapping("/api/admin")
-@CrossOrigin(origins = "http://localhost:3000")
+@CrossOrigin(origins = {
+        "http://localhost:3000",
+        "https://resolveit-frontend-swart.vercel.app"
+})
 public class AdminController {
 
     @Autowired

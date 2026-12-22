@@ -16,7 +16,10 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/messages")
-@CrossOrigin(origins = "http://localhost:3000")
+@CrossOrigin(origins = {
+        "http://localhost:3000",
+        "https://resolveit-frontend-swart.vercel.app"
+})
 public class MessageController {
     
     @Autowired
