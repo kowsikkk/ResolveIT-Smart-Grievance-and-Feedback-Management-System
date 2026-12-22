@@ -239,7 +239,7 @@ const OfficerComplaintDetail = () => {
                       const isImage = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'].some(ext => file.toLowerCase().endsWith(ext));
                       return (
                         <div key={index} className="attachment-item" 
-                          onClick={() => isImage && setPreviewImage(`https://resolveit-backend-kg81.onrender.com/uploads/${file}`)}
+                          onClick={() => isImage && setPreviewImage(`https://resolveit-backend-kg8l.onrender.com/uploads/${file}`)}
                           style={{ cursor: isImage ? 'pointer' : 'default' }}
                         >
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">

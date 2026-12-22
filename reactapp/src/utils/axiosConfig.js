@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'https://resolveit-backend-kg81.onrender.com'
+  baseURL: 'https://resolveit-backend-kg8l.onrender.com'
 });
 
 api.interceptors.request.use(
