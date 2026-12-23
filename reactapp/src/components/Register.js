@@ -3,6 +3,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import api from '../utils/axiosConfig';
 import './Register.css';
 
+const VERIFICATION_REQUEST_KEY = 'resolveit_verification_request_id';
+const VERIFICATION_EMAIL_KEY = 'resolveit_verification_email';
+
 const Register = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
@@ -13,7 +16,15 @@ const Register = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [verificationRequestId, setVerificationRequestId] = useState('');
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [showVerifyButton, setShowVerifyButton] = useState(false);
+
+  const clearStoredVerification = () => {
+    sessionStorage.removeItem(VERIFICATION_REQUEST_KEY);
+    sessionStorage.removeItem(VERIFICATION_EMAIL_KEY);
+  };
 
   useEffect(() => {
     const message = sessionStorage.getItem('successMessage');
@@ -22,23 +33,73 @@ const Register = () => {
       sessionStorage.removeItem('successMessage');
       setTimeout(() => setSuccessMessage(''), 5000);
     }
+
+    const savedEmail = sessionStorage.getItem(VERIFICATION_EMAIL_KEY);
+    const savedRequestId = sessionStorage.getItem(VERIFICATION_REQUEST_KEY);
+    if (savedEmail && savedRequestId) {
+      setEmail(savedEmail);
+      setShowVerifyButton(savedEmail.includes('@') && savedEmail.includes('.'));
+      setVerificationRequestId(savedRequestId);
+      setVerificationSent(true);
+    }
   }, []);
 
   useEffect(() => {
-    const checkVerification = () => {
-      if (email && localStorage.getItem(`verified_${email}`) === 'true' && !emailVerified) {
-        setEmailVerified(true);
-        setSuccessMessage('Email verified successfully! You can now register.');
-        setTimeout(() => setSuccessMessage(''), 3000);
+    if (cooldownSeconds <= 0) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  useEffect(() => {
+    if (!email || !verificationRequestId || emailVerified) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const checkVerification = async () => {
+      try {
+        const response = await api.get('/api/auth/verification-status', {
+          params: { email, requestId: verificationRequestId }
+        });
+        if (cancelled) {
+          return;
+        }
+        const data = response.data || {};
+        if (data.verified) {
+          setEmailVerified(true);
+          setError('');
+          setSuccessMessage('Email verified successfully! You can now register.');
+          setTimeout(() => setSuccessMessage(''), 4000);
+        } else if (data.expired || data.used) {
+          setEmailVerified(false);
+          setVerificationSent(false);
+          setVerificationRequestId('');
+          clearStoredVerification();
+          setError(
+            data.expired
+              ? 'Verification link expired. Please request a new verification email.'
+              : 'Verification link has already been used. Please verify again.'
+          );
+        }
+      } catch (err) {
+        if (!cancelled && err.response?.status === 429) {
+          setError(err.response?.data?.message || 'Too many verification status checks. Please wait.');
+        }
       }
     };
-    
-    if (email) {
-      checkVerification();
-      const interval = setInterval(checkVerification, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [email, emailVerified]);
+
+    checkVerification();
+    const interval = setInterval(checkVerification, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [email, verificationRequestId, emailVerified]);
 
   const handleEmailChange = (e) => {
     const emailValue = e.target.value;
@@ -46,61 +107,108 @@ const Register = () => {
     setShowVerifyButton(emailValue.includes('@') && emailValue.includes('.'));
     setEmailVerified(false);
     setVerificationSent(false);
-    localStorage.removeItem(`verified_${emailValue}`);
+    setVerificationRequestId('');
+    setCooldownSeconds(0);
+    setError('');
+    clearStoredVerification();
   };
 
   const handleVerifyEmail = async () => {
-    setVerificationSent(true);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    setSendingVerification(true);
+    setError('');
     setSuccessMessage('Sending verification email...');
-    
+
     try {
-      await api.post('/api/auth/send-verification', { email });
-      setSuccessMessage('Verification email sent! Please check your inbox.');
-      setTimeout(() => setSuccessMessage(''), 3000);
-    } catch (error) {
+      const response = await api.post('/api/auth/send-verification', { email: trimmedEmail });
+      const requestId = response.data?.requestId;
+      if (!requestId) {
+        setSuccessMessage('');
+        setVerificationSent(false);
+        setError('Unable to initiate email verification. Please try again.');
+        return;
+      }
+
+      setVerificationRequestId(requestId);
+      setVerificationSent(true);
+      setEmailVerified(false);
+      setCooldownSeconds(60);
+      sessionStorage.setItem(VERIFICATION_REQUEST_KEY, requestId);
+      sessionStorage.setItem(VERIFICATION_EMAIL_KEY, trimmedEmail);
+      setSuccessMessage(
+        response.data?.message || 'Verification email sent! Please check your inbox.'
+      );
+      setTimeout(() => setSuccessMessage(''), 5000);
+    } catch (err) {
+      setSuccessMessage('');
       setVerificationSent(false);
-      setError('Failed to send verification email.');
-      setTimeout(() => setError(''), 3000);
+      const retryAfter = err.response?.data?.retryAfterSeconds;
+      if (err.response?.status === 429 && retryAfter) {
+        setCooldownSeconds(Number(retryAfter));
+      }
+      setError(
+        err.response?.data?.message || 'Failed to send verification email. Please try again.'
+      );
+    } finally {
+      setSendingVerification(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!emailVerified) {
+    if (!emailVerified || !verificationRequestId) {
       setError('Please verify your email before registering.');
-      setTimeout(() => setError(''), 3000);
       return;
     }
-    
+
+    setError('');
+
     try {
       const response = await api.post('/api/auth/register', {
         username,
         password,
-        email,
-        role
+        email: email.trim(),
+        role,
+        verificationRequestId
       });
-      
+
       if (response.data.userId && response.data.token) {
-        localStorage.removeItem(`verified_${email}`);
+        clearStoredVerification();
         sessionStorage.setItem('token', response.data.token);
         sessionStorage.setItem('userId', response.data.userId);
         sessionStorage.setItem('username', username);
         navigate('/dashboard');
       }
-    } catch (error) {
-      if (error.response?.status === 409) {
-        setError('Username or email already exists.');
-        localStorage.removeItem(`verified_${email}`);
-        setEmailVerified(false);
-        setVerificationSent(false);
-      } else if (error.response?.status === 400) {
-        setError('Invalid data. Please check all fields.');
+    } catch (err) {
+      const serverMessage = err.response?.data?.message;
+      if (err.response?.status === 409) {
+        setError(serverMessage || 'Username already exists.');
+      } else if (err.response?.status === 400) {
+        setError(serverMessage || 'Invalid data. Please check all fields.');
+        if (serverMessage && serverMessage.toLowerCase().includes('verif')) {
+          setEmailVerified(false);
+          setVerificationSent(false);
+          setVerificationRequestId('');
+          clearStoredVerification();
+        }
       } else {
-        setError('Registration failed. Please try again.');
+        setError(serverMessage || 'Registration failed. Please try again.');
       }
-      setTimeout(() => setError(''), 4000);
     }
   };
+
+  const verifyButtonLabel = sendingVerification
+    ? 'Sending...'
+    : cooldownSeconds > 0
+      ? `Resend (${cooldownSeconds}s)`
+      : verificationSent
+        ? 'Resend'
+        : 'Verify';
 
   return (
     <div className="register-container">
@@ -143,9 +251,9 @@ const Register = () => {
                   type="button"
                   onClick={handleVerifyEmail}
                   className="verify-btn"
-                  disabled={verificationSent}
+                  disabled={sendingVerification || cooldownSeconds > 0}
                 >
-                  {verificationSent ? 'Sent' : 'Verify'}
+                  {verifyButtonLabel}
                 </button>
               )}
               {emailVerified && (

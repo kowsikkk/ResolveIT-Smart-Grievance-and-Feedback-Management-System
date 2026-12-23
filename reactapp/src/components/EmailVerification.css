@@ -197,6 +197,18 @@
   box-shadow: 0 6px 16px rgba(66, 153, 225, 0.4);
 }
 
+.verification-card .verify-btn:disabled,
+.cancel-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.result-actions {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+}
+
 .cancel-btn {
   padding: 14px 20px;
   background: transparent;

@@ -1,27 +1,54 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import api from '../utils/axiosConfig';
 import './EmailVerification.css';
 
 const EmailVerification = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [decision, setDecision] = useState(null);
-  const email = searchParams.get('email');
-  const token = searchParams.get('token');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const email = searchParams.get('email') || '';
+  const token = searchParams.get('token') || '';
+  const hasValidParams = Boolean(email.trim() && token.trim());
 
-  const handleAccept = () => {
-    setDecision('accepted');
-    localStorage.setItem(`verified_${email}`, 'true');
-    setTimeout(() => {
-      window.close();
-    }, 2000);
+  const handleAccept = async () => {
+    if (!hasValidParams) {
+      setErrorMessage('Invalid verification link. Missing email or verification token.');
+      setDecision('error');
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage('');
+
+    try {
+      const response = await api.post('/api/auth/verify-email', { email, token });
+      if (response.data && response.data.verified === true) {
+        setStatusMessage(response.data.message || 'Email verified successfully!');
+        setDecision('accepted');
+      } else {
+        setErrorMessage(response.data?.message || 'Email verification failed. Please request a new link.');
+        setDecision('error');
+      }
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        'Unable to verify your email. The link may be invalid or expired.';
+      setErrorMessage(message);
+      setDecision('error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDecline = () => {
     setDecision('declined');
     setTimeout(() => {
       navigate('/register');
-    }, 2000);
+    }, 1500);
   };
 
   return (
@@ -48,7 +75,7 @@ const EmailVerification = () => {
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
                 </svg>
-                <span>{email}</span>
+                <span>{email || 'No email provided'}</span>
               </div>
             </div>
             
@@ -84,17 +111,34 @@ const EmailVerification = () => {
               </div>
             </div>
 
-            {decision === null && (
+            {decision === null && hasValidParams && (
               <div className="action-buttons">
-                <button onClick={handleAccept} className="verify-btn">
+                <button onClick={handleAccept} className="verify-btn" disabled={submitting}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                   </svg>
-                  Verify Email
+                  {submitting ? 'Verifying...' : 'Verify Email'}
                 </button>
-                <button onClick={handleDecline} className="cancel-btn">
+                <button onClick={handleDecline} className="cancel-btn" disabled={submitting}>
                   Cancel
                 </button>
+              </div>
+            )}
+
+            {decision === null && !hasValidParams && (
+              <div className="result-message declined">
+                <div className="result-animation">
+                  <svg width="60" height="60" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.5 6L12 10.5 8.5 8 7 9.5 10.5 12 7 14.5 8.5 16 12 13.5 15.5 16 17 14.5 13.5 12 17 9.5 15.5 8z"/>
+                  </svg>
+                </div>
+                <h3>Invalid Verification Link</h3>
+                <p>This link is missing required verification details. Please request a new verification email.</p>
+                <div className="result-actions">
+                  <button onClick={() => navigate('/register')} className="cancel-btn">
+                    Back to Registration
+                  </button>
+                </div>
               </div>
             )}
 
@@ -105,8 +149,30 @@ const EmailVerification = () => {
                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
                   </svg>
                 </div>
-                <h3>Email Verified Successfully!</h3>
-                <p>Please return to the application to complete your registration.</p>
+                <h3>{statusMessage || 'Email Verified Successfully!'}</h3>
+                <p>Please return to the registration tab to complete your registration.</p>
+                <div className="result-actions">
+                  <button onClick={() => navigate('/register')} className="cancel-btn">
+                    Go to Registration
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {decision === 'error' && (
+              <div className="result-message declined">
+                <div className="result-animation">
+                  <svg width="60" height="60" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.5 6L12 10.5 8.5 8 7 9.5 10.5 12 7 14.5 8.5 16 12 13.5 15.5 16 17 14.5 13.5 12 17 9.5 15.5 8z"/>
+                  </svg>
+                </div>
+                <h3>Verification Failed</h3>
+                <p>{errorMessage}</p>
+                <div className="result-actions">
+                  <button onClick={() => navigate('/register')} className="cancel-btn">
+                    Back to Registration
+                  </button>
+                </div>
               </div>
             )}
 
