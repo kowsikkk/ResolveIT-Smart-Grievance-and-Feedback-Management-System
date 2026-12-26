@@ -69,7 +69,8 @@ const ReportsExports = () => {
 
       const response = await api.get('/api/admin/reports/generate', {
         params,
-        responseType: 'blob'
+        responseType: 'blob',
+        timeout: 60000
       });
 
       const url = window.URL.createObjectURL(new Blob([response.data]));

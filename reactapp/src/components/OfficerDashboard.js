@@ -152,6 +152,7 @@ const OfficerDashboard = () => {
     sessionStorage.removeItem('userId');
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('username');
+    sessionStorage.removeItem('loginRole');
     navigate('/login');
   };
 

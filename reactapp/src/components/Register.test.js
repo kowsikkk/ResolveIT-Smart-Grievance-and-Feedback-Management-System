@@ -28,12 +28,12 @@ describe('Register component', () => {
     sessionStorage.clear();
   });
 
-  test('preserves User, Admin, and Officer role options', () => {
+  test('restricts public registration to User accounts only', () => {
     render(<Register />);
 
-    expect(screen.getByRole('option', { name: 'User' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Admin' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Officer' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Officer' })).not.toBeInTheDocument();
+    expect(screen.getByText(/officer and admin accounts can only be created by an administrator/i)).toBeInTheDocument();
   });
 
   test('shows real backend error when verification email fails to send', async () => {
@@ -111,5 +111,6 @@ describe('Register component', () => {
         verificationRequestId: 'req-abc'
       });
     });
+    expect(sessionStorage.getItem('loginRole')).toBe('user');
   });
 });

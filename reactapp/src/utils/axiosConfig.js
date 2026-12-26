@@ -1,15 +1,28 @@
 import axios from 'axios';
 
+export const API_BASE_URL =
+  process.env.REACT_APP_API_URL || 'https://resolveit-backend-kg8l.onrender.com';
+
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || 'https://resolveit-backend-kg8l.onrender.com'
+  baseURL: API_BASE_URL,
+  timeout: 30000
 });
+
+const isPublicNoAuthEndpoint = (url = '') => {
+  const normalized = url.toLowerCase();
+  return (
+    normalized === '/api/complaints/submit' ||
+    normalized === '/health' ||
+    normalized === '/health/ready'
+  );
+};
 
 api.interceptors.request.use(
   (config) => {
-    if (config.url === '/api/complaints/submit') {
+    if (isPublicNoAuthEndpoint(config.url)) {
       return config;
     }
-    const token = sessionStorage.getItem('token');    
+    const token = sessionStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -23,7 +36,13 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = (error.config?.url || '').toLowerCase();
+    const isAuthOrHealth =
+      requestUrl.startsWith('/api/auth/') ||
+      requestUrl === '/health' ||
+      requestUrl === '/health/ready';
+
+    if (error.response?.status === 401 && !isAuthOrHealth) {
       sessionStorage.removeItem('token');
       sessionStorage.removeItem('userId');
       window.location.href = '/';

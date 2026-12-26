@@ -10,12 +10,13 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.RequestMethod;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -29,11 +30,20 @@ import java.util.UUID;
                 RequestMethod.GET,
                 RequestMethod.POST,
                 RequestMethod.PUT,
-                RequestMethod.DELETE
+                RequestMethod.DELETE,
+                RequestMethod.OPTIONS
         }
 )
 public class ComplaintController {
     
+    private static final String UPLOAD_DIR = "uploads";
+    private static final int MAX_FILENAME_LENGTH = 100;
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp",
+            ".mp4", ".mov", ".avi", ".webm", ".mkv",
+            ".pdf", ".doc", ".docx", ".txt"
+    );
+
     @Autowired
     private ComplaintRepository complaintRepository;
     
@@ -64,20 +74,33 @@ public class ComplaintController {
 
         if (files != null && files.length > 0) {
             StringBuilder filePaths = new StringBuilder();
-            String uploadDir = "uploads/";
+            Path baseDir = Paths.get(UPLOAD_DIR).toAbsolutePath().normalize();
 
-            File directory = new File(uploadDir);
-            if (!directory.exists()) {
-                directory.mkdirs();
+            try {
+                Files.createDirectories(baseDir);
+            } catch (IOException e) {
+                return ResponseEntity.internalServerError()
+                        .body(new ComplaintResponse("Unable to prepare upload directory", null));
             }
-            
+
             for (MultipartFile file : files) {
-                if (!file.isEmpty()) {
+                if (file != null && !file.isEmpty()) {
                     try {
-                        String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
-                        Path filePath = Paths.get(uploadDir + fileName);
-                        Files.write(filePath, file.getBytes());
-                        
+                        String safeOriginalName = sanitizeFilename(file.getOriginalFilename());
+                        if (!hasAllowedExtension(safeOriginalName)) {
+                            return ResponseEntity.badRequest()
+                                    .body(new ComplaintResponse("Unsupported file type uploaded", null));
+                        }
+
+                        String fileName = UUID.randomUUID() + "_" + safeOriginalName;
+                        Path targetPath = baseDir.resolve(fileName).normalize();
+                        if (!targetPath.startsWith(baseDir)) {
+                            return ResponseEntity.badRequest()
+                                    .body(new ComplaintResponse("Invalid file path", null));
+                        }
+
+                        Files.write(targetPath, file.getBytes());
+
                         if (!filePaths.isEmpty()) {
                             filePaths.append(",");
                         }
@@ -87,7 +110,7 @@ public class ComplaintController {
                     }
                 }
             }
-            
+
             if (!filePaths.isEmpty()) {
                 complaint.setAttachmentPath(filePaths.toString());
             }
@@ -139,6 +162,45 @@ public class ComplaintController {
         complaintRepository.save(complaint);
         
         return ResponseEntity.ok(new ComplaintResponse("Complaint withdrawn successfully", id));
+    }
+
+    static String sanitizeFilename(String originalFilename) {
+        if (originalFilename == null || originalFilename.isBlank()) {
+            return "attachment";
+        }
+        String withoutNulls = originalFilename.replace("\0", "");
+        int lastSlash = Math.max(withoutNulls.lastIndexOf('/'), withoutNulls.lastIndexOf('\\'));
+        String baseName = lastSlash >= 0 ? withoutNulls.substring(lastSlash + 1) : withoutNulls;
+        baseName = baseName.replace("..", "").trim();
+        baseName = baseName.replaceAll("[^A-Za-z0-9._-]", "_");
+        while (baseName.startsWith(".") || baseName.startsWith("_")) {
+            baseName = baseName.substring(1);
+        }
+        if (baseName.isEmpty()) {
+            return "attachment";
+        }
+        if (baseName.length() > MAX_FILENAME_LENGTH) {
+            int dot = baseName.lastIndexOf('.');
+            if (dot > 0 && baseName.length() - dot <= 10) {
+                String ext = baseName.substring(dot);
+                baseName = baseName.substring(0, MAX_FILENAME_LENGTH - ext.length()) + ext;
+            } else {
+                baseName = baseName.substring(0, MAX_FILENAME_LENGTH);
+            }
+        }
+        return baseName;
+    }
+
+    static boolean hasAllowedExtension(String filename) {
+        if (filename == null) {
+            return false;
+        }
+        int dot = filename.lastIndexOf('.');
+        if (dot <= 0 || dot == filename.length() - 1) {
+            return false;
+        }
+        String ext = filename.substring(dot).toLowerCase(Locale.ROOT);
+        return ALLOWED_EXTENSIONS.contains(ext);
     }
 
     static class ComplaintResponse {

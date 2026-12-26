@@ -1,11 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../utils/axiosConfig';
+import { useBackendReadiness } from '../context/BackendReadinessContext';
+import { getApiErrorMessage, isBackendStartupError } from '../utils/errorMessages';
 import './ComplaintForm.css';
 
 const ComplaintForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { isReady, isWarmingUp, isUnavailable, ensureReady, markBackendUnavailable } =
+    useBackendReadiness();
   const userId = sessionStorage.getItem('userId');
   const isAuthenticated = !!userId;
   const originPage = location.state?.from || '/login';
@@ -15,6 +19,9 @@ const ComplaintForm = () => {
   const [category, setCategory] = useState('');
   const [priority, setPriority] = useState('');
   const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [files, setFiles] = useState([]);
   const [previewFile, setPreviewFile] = useState(null);
 
@@ -39,12 +46,27 @@ const ComplaintForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title || !description || !category || !priority) {
-      alert('Please fill in all required fields');
+    if (submittingRef.current) {
       return;
     }
-    
+
+    if (!title || !description || !category || !priority) {
+      setError('Please fill in all required fields.');
+      return;
+    }
+
+    setError('');
+    setSuccess('');
+    submittingRef.current = true;
+    setIsSubmitting(true);
+
     try {
+      const ready = await ensureReady();
+      if (!ready) {
+        setError('Server is currently unavailable. Your complaint has not been submitted and your inputs are preserved.');
+        return;
+      }
+
       const complaintData = {
         subject: title,
         description: description,
@@ -54,26 +76,25 @@ const ComplaintForm = () => {
         status: 'NEW',
         userId: submissionType === 'Public' && userId ? userId : null
       };
-      console.log('Submitting complaint with data:', complaintData);
-      
+
       const formData = new FormData();
       Object.keys(complaintData).forEach(key => {
         if (complaintData[key] !== null) {
           formData.append(key, complaintData[key]);
         }
       });
-      
+
       files.forEach(file => {
         formData.append('files', file);
       });
-      
-      const response = await api.post('/api/complaints/submit', formData, {
+
+      await api.post('/api/complaints/submit', formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
-        }
+        },
+        timeout: 60000
       });
-      console.log('Response:', response);
-      
+
       if (isAuthenticated) {
         sessionStorage.setItem('successMessage', 'Complaint submitted successfully!');
         navigate('/dashboard');
@@ -82,9 +103,18 @@ const ComplaintForm = () => {
         navigate(originPage);
       }
     } catch (error) {
-      console.error('Error submitting complaint:', error);
-      console.error('Error details:', error.response?.data);
-      alert('Error submitting complaint: ' + (error.response?.data?.message || error.message));
+      if (isBackendStartupError(error)) {
+        markBackendUnavailable(error);
+      }
+      setError(
+        getApiErrorMessage(error, {
+          context: 'complaint',
+          fallback: 'Unable to submit your complaint. Please check your inputs and try again.'
+        })
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -182,8 +212,21 @@ const ComplaintForm = () => {
             )}
           </div>
 
+          {error && <div className="error-banner" role="alert">{error}</div>}
           {success && <div className="success">{success}</div>}
-          <button type="submit" className="submit-btn">Submit Complaint</button>
+          <button
+            type="submit"
+            className="submit-btn"
+            disabled={!isReady || isSubmitting}
+          >
+            {isSubmitting
+              ? 'Submitting...'
+              : isWarmingUp
+                ? 'Starting server...'
+                : isUnavailable
+                  ? 'Server Unavailable'
+                  : 'Submit Complaint'}
+          </button>
         </form>
       </div>
 

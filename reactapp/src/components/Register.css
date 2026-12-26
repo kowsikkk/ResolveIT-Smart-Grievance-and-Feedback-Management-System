@@ -114,6 +114,12 @@
   transform: translateY(-2px);
 }
 
+.register-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .switch-form {
   text-align: center;
   margin-top: 30px;

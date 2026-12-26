@@ -2,6 +2,7 @@ package org.example.springapp.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.ToString;
 
 import java.time.Instant;
 
@@ -30,6 +31,7 @@ public class EmailVerificationToken {
     @Column(name = "request_id", nullable = false, length = 64)
     private String requestId;
 
+    @ToString.Exclude
     @Column(name = "token_hash", nullable = false, length = 64)
     private String tokenHash;
 

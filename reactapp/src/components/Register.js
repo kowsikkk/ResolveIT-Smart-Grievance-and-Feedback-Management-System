@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../utils/axiosConfig';
+import { useBackendReadiness } from '../context/BackendReadinessContext';
+import { getApiErrorMessage, isBackendStartupError } from '../utils/errorMessages';
 import './Register.css';
 
 const VERIFICATION_REQUEST_KEY = 'resolveit_verification_request_id';
@@ -8,18 +10,22 @@ const VERIFICATION_EMAIL_KEY = 'resolveit_verification_email';
 
 const Register = () => {
   const navigate = useNavigate();
+  const { isReady, isWarmingUp, isUnavailable, ensureReady, markBackendUnavailable } =
+    useBackendReadiness();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('user');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [verificationRequestId, setVerificationRequestId] = useState('');
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [showVerifyButton, setShowVerifyButton] = useState(false);
+  const submittingRef = useRef(false);
+  const verifyingRef = useRef(false);
 
   const clearStoredVerification = () => {
     sessionStorage.removeItem(VERIFICATION_REQUEST_KEY);
@@ -55,7 +61,7 @@ const Register = () => {
   }, [cooldownSeconds]);
 
   useEffect(() => {
-    if (!email || !verificationRequestId || emailVerified) {
+    if (!email || !verificationRequestId || emailVerified || !isReady) {
       return undefined;
     }
 
@@ -99,7 +105,7 @@ const Register = () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [email, verificationRequestId, emailVerified]);
+  }, [email, verificationRequestId, emailVerified, isReady]);
 
   const handleEmailChange = (e) => {
     const emailValue = e.target.value;
@@ -114,17 +120,29 @@ const Register = () => {
   };
 
   const handleVerifyEmail = async () => {
+    if (verifyingRef.current) {
+      return;
+    }
+
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
       setError('Please enter a valid email address.');
       return;
     }
 
+    verifyingRef.current = true;
     setSendingVerification(true);
     setError('');
     setSuccessMessage('Sending verification email...');
 
     try {
+      const ready = await ensureReady();
+      if (!ready) {
+        setSuccessMessage('');
+        setError('Server is currently unavailable. Please wait and try again.');
+        return;
+      }
+
       const response = await api.post('/api/auth/send-verification', { email: trimmedEmail });
       const requestId = response.data?.requestId;
       if (!requestId) {
@@ -147,33 +165,52 @@ const Register = () => {
     } catch (err) {
       setSuccessMessage('');
       setVerificationSent(false);
+      if (isBackendStartupError(err)) {
+        markBackendUnavailable(err);
+      }
       const retryAfter = err.response?.data?.retryAfterSeconds;
       if (err.response?.status === 429 && retryAfter) {
         setCooldownSeconds(Number(retryAfter));
       }
       setError(
-        err.response?.data?.message || 'Failed to send verification email. Please try again.'
+        getApiErrorMessage(err, {
+          context: 'email-verification',
+          fallback: 'Failed to send verification email. Please try again.'
+        })
       );
     } finally {
+      verifyingRef.current = false;
       setSendingVerification(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
+
     if (!emailVerified || !verificationRequestId) {
       setError('Please verify your email before registering.');
       return;
     }
 
     setError('');
+    submittingRef.current = true;
+    setIsSubmitting(true);
 
     try {
+      const ready = await ensureReady();
+      if (!ready) {
+        setError('Server is currently unavailable. Please wait and try again.');
+        return;
+      }
+
       const response = await api.post('/api/auth/register', {
         username,
         password,
         email: email.trim(),
-        role,
+        role: 'user',
         verificationRequestId
       });
 
@@ -182,9 +219,13 @@ const Register = () => {
         sessionStorage.setItem('token', response.data.token);
         sessionStorage.setItem('userId', response.data.userId);
         sessionStorage.setItem('username', username);
+        sessionStorage.setItem('loginRole', 'user');
         navigate('/dashboard');
       }
     } catch (err) {
+      if (isBackendStartupError(err)) {
+        markBackendUnavailable(err);
+      }
       const serverMessage = err.response?.data?.message;
       if (err.response?.status === 409) {
         setError(serverMessage || 'Username already exists.');
@@ -197,8 +238,16 @@ const Register = () => {
           clearStoredVerification();
         }
       } else {
-        setError(serverMessage || 'Registration failed. Please try again.');
+        setError(
+          getApiErrorMessage(err, {
+            context: 'register',
+            fallback: 'Registration failed. Please try again.'
+          })
+        );
       }
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -251,7 +300,7 @@ const Register = () => {
                   type="button"
                   onClick={handleVerifyEmail}
                   className="verify-btn"
-                  disabled={sendingVerification || cooldownSeconds > 0}
+                  disabled={!isReady || sendingVerification || cooldownSeconds > 0}
                 >
                   {verifyButtonLabel}
                 </button>
@@ -277,22 +326,28 @@ const Register = () => {
           </div>
           
           <div className="form-group">
-            <label>Role</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              required
-            >
-              <option value="user">User</option>
-              <option value="admin">Admin</option>
-              <option value="officer">Officer</option>
-            </select>
+            <label>Account Type</label>
+            <p className="verification-note" style={{ marginTop: '4px' }}>
+              User account. Officer and Admin accounts can only be created by an administrator.
+            </p>
           </div>
           
           {error && <div className="erroris">{error}</div>}
           {successMessage && <div className="success">{successMessage}</div>}
           
-          <button type="submit" className="register-btn">Register</button>
+          <button
+            type="submit"
+            className="register-btn"
+            disabled={!isReady || isSubmitting}
+          >
+            {isSubmitting
+              ? 'Registering...'
+              : isWarmingUp
+                ? 'Starting server...'
+                : isUnavailable
+                  ? 'Server Unavailable'
+                  : 'Register'}
+          </button>
           
           <div className="switch-form">
             Already have an account? 

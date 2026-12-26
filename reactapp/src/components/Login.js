@@ -1,15 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../utils/axiosConfig';
+import { useBackendReadiness } from '../context/BackendReadinessContext';
+import { getApiErrorMessage, isBackendStartupError } from '../utils/errorMessages';
 import './Login.css';
 
 const Login = () => {
   const navigate = useNavigate();
+  const { isReady, isWarmingUp, isUnavailable, ensureReady, markBackendUnavailable } =
+    useBackendReadiness();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('user');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     const message = sessionStorage.getItem('successMessage');
@@ -22,13 +28,27 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) {
+      return;
+    }
+
+    setError('');
+    submittingRef.current = true;
+    setIsSubmitting(true);
+
     try {
+      const ready = await ensureReady();
+      if (!ready) {
+        setError('Server is currently unavailable. Please wait and try again.');
+        return;
+      }
+
       const response = await api.post('/api/auth/login', {
         username,
         password,
         role
       });
-      
+
       if (response.data.userId && response.data.token) {
         sessionStorage.setItem('token', response.data.token);
         sessionStorage.setItem('userId', response.data.userId);
@@ -41,16 +61,22 @@ const Login = () => {
         } else {
           navigate('/dashboard');
         }
+      } else {
+        setError('Login failed. Please check your credentials and try again.');
       }
     } catch (error) {
-      if (error.response?.status === 401) {
-        setError('Invalid username, password, or role.');
-      } else if (error.response?.status === 404) {
-        setError('User not found. Please check your credentials.');
-      } else {
-        setError('Login failed. Please try again.');
+      if (isBackendStartupError(error)) {
+        markBackendUnavailable(error);
       }
-      setTimeout(() => setError(''), 4000);
+      setError(
+        getApiErrorMessage(error, {
+          context: 'login',
+          fallback: 'Login failed. Please try again.'
+        })
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -104,7 +130,19 @@ const Login = () => {
             <a href="#forgot">Forgot Password?</a>
           </div>
           
-          <button type="submit" className="login-btn">Login</button>
+          <button
+            type="submit"
+            className="login-btn"
+            disabled={!isReady || isSubmitting}
+          >
+            {isSubmitting
+              ? 'Logging in...'
+              : isWarmingUp
+                ? 'Starting server...'
+                : isUnavailable
+                  ? 'Server Unavailable'
+                  : 'Login'}
+          </button>
           
           <div className="switch-form">
             Don't have an account? 

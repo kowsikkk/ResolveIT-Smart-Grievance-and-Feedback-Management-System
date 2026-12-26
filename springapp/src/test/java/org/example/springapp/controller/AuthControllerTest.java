@@ -172,35 +172,68 @@ class AuthControllerTest {
     }
 
     @Test
-    void registerRequiresBackendVerificationAndPreservesRoles() throws Exception {
+    void registerRequiresBackendVerificationAndAllowsOnlyUserRole() throws Exception {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.empty());
         doThrow(new IllegalArgumentException("Please verify your email address before registering."))
                 .when(emailVerificationService).consumeVerifiedToken("alice@example.com", "missing");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"alice\",\"password\":\"pw\",\"email\":\"alice@example.com\",\"role\":\"user\",\"verificationRequestId\":\"missing\"}"))
+                        .content("{\"username\":\"alice\",\"password\":\"pw1234\",\"email\":\"alice@example.com\",\"role\":\"user\",\"verificationRequestId\":\"missing\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Please verify your email address before registering."));
 
         verify(userRepository, never()).save(any());
 
-        when(userRepository.findByUsername("officer1")).thenReturn(Optional.empty());
-        doNothing().when(emailVerificationService).consumeVerifiedToken("officer@example.com", "req-ok");
-        when(passwordEncoder.encode("pw")).thenReturn("hashed");
-        User saved = new User();
-        saved.setId(7L);
-        saved.setUsername("officer1");
-        saved.setRole("officer");
-        when(userRepository.save(any(User.class))).thenReturn(saved);
-        when(jwtUtil.generateToken("officer1", "officer")).thenReturn("jwt-tok");
+        // Public registration MUST reject admin and officer roles
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"badadmin\",\"password\":\"pw1234\",\"email\":\"bad@example.com\",\"role\":\"admin\",\"verificationRequestId\":\"req-ok\"}"))
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"officer1\",\"password\":\"pw\",\"email\":\"officer@example.com\",\"role\":\"officer\",\"verificationRequestId\":\"req-ok\"}"))
+                        .content("{\"username\":\"badofficer\",\"password\":\"pw1234\",\"email\":\"bad@example.com\",\"role\":\"officer\",\"verificationRequestId\":\"req-ok\"}"))
+                .andExpect(status().isForbidden());
+
+        verify(userRepository, never()).save(any());
+
+        // Valid public User registration succeeds
+        when(userRepository.findByUsername("carol")).thenReturn(Optional.empty());
+        doNothing().when(emailVerificationService).consumeVerifiedToken("carol@example.com", "req-ok");
+        when(passwordEncoder.encode("pw1234")).thenReturn("hashed");
+        User saved = new User();
+        saved.setId(7L);
+        saved.setUsername("carol");
+        saved.setRole("user");
+        saved.setActive(true);
+        when(userRepository.save(any(User.class))).thenReturn(saved);
+        when(jwtUtil.generateToken("carol", "user")).thenReturn("jwt-tok");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"carol\",\"password\":\"pw1234\",\"email\":\"carol@example.com\",\"role\":\"user\",\"verificationRequestId\":\"req-ok\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(7))
                 .andExpect(jsonPath("$.token").value("jwt-tok"));
+    }
+
+    @Test
+    void loginRejectsDeactivatedAccount() throws Exception {
+        User inactive = new User();
+        inactive.setId(9L);
+        inactive.setUsername("deleteduser");
+        inactive.setPassword("hashed");
+        inactive.setRole("user");
+        inactive.setActive(false);
+
+        when(userRepository.findByUsername("deleteduser")).thenReturn(Optional.of(inactive));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"deleteduser\",\"password\":\"pw1234\",\"role\":\"user\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.token").doesNotExist());
     }
 
     @Test
@@ -211,7 +244,7 @@ class AuthControllerTest {
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"taken\",\"password\":\"pw\",\"email\":\"taken@example.com\",\"role\":\"admin\",\"verificationRequestId\":\"req-1\"}"))
+                        .content("{\"username\":\"taken\",\"password\":\"pw1234\",\"email\":\"taken@example.com\",\"role\":\"user\",\"verificationRequestId\":\"req-1\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Username already exists"));
     }

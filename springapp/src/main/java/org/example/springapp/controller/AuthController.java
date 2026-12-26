@@ -34,7 +34,8 @@ import java.util.Set;
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
-    private static final Set<String> ALLOWED_ROLES = Set.of("user", "admin", "officer");
+    private static final Set<String> PRIVILEGED_ROLES = Set.of("admin", "officer");
+    private static final int MIN_PASSWORD_LENGTH = 6;
 
     @Autowired
     private UserRepository userRepository;
@@ -60,6 +61,7 @@ public class AuthController {
         Optional<User> user = userRepository.findByUsername(request.username);
 
         if (user.isPresent()
+                && user.get().isActive()
                 && passwordEncoder.matches(request.password, user.get().getPassword())
                 && user.get().getRole().equals(request.role)) {
             String token = jwtUtil.generateToken(user.get().getUsername(), user.get().getRole());
@@ -169,17 +171,29 @@ public class AuthController {
         if (request == null
                 || request.username == null || request.username.isBlank()
                 || request.password == null || request.password.isBlank()
-                || request.email == null || request.email.isBlank()
-                || request.role == null || request.role.isBlank()) {
+                || request.email == null || request.email.isBlank()) {
             return ResponseEntity.badRequest().body(new LoginResponse("All fields are required", null));
         }
 
-        String normalizedRole = request.role.trim().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_ROLES.contains(normalizedRole)) {
-            return ResponseEntity.badRequest().body(new LoginResponse("Invalid role selected", null));
+        // Public registration is strictly limited to User accounts.
+        if (request.role != null && !request.role.isBlank()) {
+            String requestedRole = request.role.trim().toLowerCase(Locale.ROOT);
+            if (PRIVILEGED_ROLES.contains(requestedRole)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new LoginResponse("Public registration is only allowed for User accounts. Officer and Admin accounts must be created by an administrator.", null));
+            }
+            if (!"user".equals(requestedRole)) {
+                return ResponseEntity.badRequest().body(new LoginResponse("Invalid role selected", null));
+            }
         }
 
         String trimmedUsername = request.username.trim();
+        if (trimmedUsername.length() < 3 || trimmedUsername.length() > 50) {
+            return ResponseEntity.badRequest().body(new LoginResponse("Username must be between 3 and 50 characters", null));
+        }
+        if (request.password.length() < MIN_PASSWORD_LENGTH) {
+            return ResponseEntity.badRequest().body(new LoginResponse("Password must be at least " + MIN_PASSWORD_LENGTH + " characters", null));
+        }
         if (userRepository.findByUsername(trimmedUsername).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new LoginResponse("Username already exists", null));
         }
@@ -199,7 +213,8 @@ public class AuthController {
         user.setUsername(trimmedUsername);
         user.setPassword(passwordEncoder.encode(request.password));
         user.setEmail(normalizedEmail);
-        user.setRole(normalizedRole);
+        user.setRole("user");
+        user.setActive(true);
 
         User savedUser = userRepository.save(user);
         String token = jwtUtil.generateToken(savedUser.getUsername(), savedUser.getRole());

@@ -14,13 +14,17 @@ import OfficerDashboard from './components/OfficerDashboard';
 import OfficerComplaintDetail from './components/OfficerComplaintDetail';
 import EmailVerification from './components/EmailVerification';
 import ProtectedRoute from './components/ProtectedRoute';
+import BackendStatusBanner from './components/BackendStatusBanner';
+import { BackendReadinessProvider } from './context/BackendReadinessContext';
 import './App.css';
 
 function App() {
   return (
-    <Router>
-      <div className="App">
-        <Routes>
+    <BackendReadinessProvider>
+      <Router>
+        <div className="App">
+          <BackendStatusBanner />
+          <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/verify-email" element={<EmailVerification />} />
@@ -41,39 +45,40 @@ function App() {
             </ProtectedRoute>
           } />
           <Route path="/admin/dashboard" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['admin']}>
               <AdminDashboard />
             </ProtectedRoute>
           } />
           <Route path="/admin/complaint/:id" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['admin']}>
               <AdminComplaintDetail />
             </ProtectedRoute>
           } />
           <Route path="/admin/escalation/:id" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['admin']}>
               <EscalationDetail />
             </ProtectedRoute>
           } />
           <Route path="/admin/reports" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['admin']}>
               <ReportsExports />
             </ProtectedRoute>
           } />
           <Route path="/officer/dashboard" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['officer', 'admin']}>
               <OfficerDashboard />
             </ProtectedRoute>
           } />
           <Route path="/officer/complaint/:id" element={
-            <ProtectedRoute>
+            <ProtectedRoute allowedRoles={['officer', 'admin']}>
               <OfficerComplaintDetail />
             </ProtectedRoute>
           } />
           <Route path="/" element={<Navigate to="/login" replace />} />
         </Routes>
-      </div>
-    </Router>
+        </div>
+      </Router>
+    </BackendReadinessProvider>
   );
 }
 

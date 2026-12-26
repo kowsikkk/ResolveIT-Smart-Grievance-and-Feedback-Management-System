@@ -1,30 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../utils/axiosConfig';
+import { useBackendReadiness } from '../context/BackendReadinessContext';
+import { getApiErrorMessage, isBackendStartupError } from '../utils/errorMessages';
 import './EmailVerification.css';
 
 const EmailVerification = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { isReady, isWarmingUp, isUnavailable, ensureReady, markBackendUnavailable } =
+    useBackendReadiness();
   const [decision, setDecision] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const submittingRef = useRef(false);
   const email = searchParams.get('email') || '';
   const token = searchParams.get('token') || '';
   const hasValidParams = Boolean(email.trim() && token.trim());
 
   const handleAccept = async () => {
+    if (submittingRef.current) {
+      return;
+    }
+
     if (!hasValidParams) {
       setErrorMessage('Invalid verification link. Missing email or verification token.');
       setDecision('error');
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage('');
 
     try {
+      const ready = await ensureReady();
+      if (!ready) {
+        setErrorMessage('Server is currently unavailable. Please wait and try again.');
+        setDecision('error');
+        return;
+      }
+
       const response = await api.post('/api/auth/verify-email', { email, token });
       if (response.data && response.data.verified === true) {
         setStatusMessage(response.data.message || 'Email verified successfully!');
@@ -34,12 +51,17 @@ const EmailVerification = () => {
         setDecision('error');
       }
     } catch (error) {
-      const message =
-        error.response?.data?.message ||
-        'Unable to verify your email. The link may be invalid or expired.';
+      if (isBackendStartupError(error)) {
+        markBackendUnavailable(error);
+      }
+      const message = getApiErrorMessage(error, {
+        context: 'email-verification',
+        fallback: 'Unable to verify your email. The link may be invalid or expired.'
+      });
       setErrorMessage(message);
       setDecision('error');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -113,11 +135,21 @@ const EmailVerification = () => {
 
             {decision === null && hasValidParams && (
               <div className="action-buttons">
-                <button onClick={handleAccept} className="verify-btn" disabled={submitting}>
+                <button
+                  onClick={handleAccept}
+                  className="verify-btn"
+                  disabled={!isReady || submitting}
+                >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
                   </svg>
-                  {submitting ? 'Verifying...' : 'Verify Email'}
+                  {submitting
+                    ? 'Verifying...'
+                    : isWarmingUp
+                      ? 'Starting server...'
+                      : isUnavailable
+                        ? 'Server Unavailable'
+                        : 'Verify Email'}
                 </button>
                 <button onClick={handleDecline} className="cancel-btn" disabled={submitting}>
                   Cancel

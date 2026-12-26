@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../utils/axiosConfig';
 import PriorityPieChart from './PriorityPieChart';
 import CategoryChart from './CategoryChart';
+import AdminAccountManagement from './AdminAccountManagement';
 import './Dashboard.css';
 import './AdminDashboard.css';
 
@@ -223,6 +224,7 @@ const AdminDashboard = () => {
     sessionStorage.removeItem('userId');
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('username');
+    sessionStorage.removeItem('loginRole');
     navigate('/login');
   };
 
@@ -449,6 +451,12 @@ const AdminDashboard = () => {
             )}
           </div>
         </div>
+        <AdminAccountManagement
+          onAccountsChanged={() => {
+            fetchOfficers();
+            fetchComplaints();
+          }}
+        />
       </div>
     </div>
   );

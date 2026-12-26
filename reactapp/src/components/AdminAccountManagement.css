@@ -1,0 +1,312 @@
+.account-mgmt-card {
+  margin-top: 4px;
+}
+
+.account-toggle-create-btn {
+  background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-toggle-create-btn:hover {
+  opacity: 0.92;
+}
+
+.account-feedback {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.account-feedback.is-success {
+  background: rgba(56, 161, 105, 0.2);
+  border: 1px solid rgba(72, 187, 120, 0.5);
+  color: #9ae6b4;
+}
+
+.account-feedback.is-error {
+  background: rgba(229, 62, 62, 0.2);
+  border: 1px solid rgba(252, 129, 129, 0.5);
+  color: #feb2b2;
+}
+
+.create-account-form {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 14px 0;
+}
+
+.create-account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.create-account-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.create-account-field label {
+  font-size: 12.5px;
+  color: #cbd5e0;
+  font-weight: 600;
+}
+
+.create-account-field input,
+.create-account-field select {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(26, 32, 44, 0.85);
+  color: #f7fafc;
+  font-size: 13.5px;
+}
+
+.create-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.account-create-submit-btn {
+  background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-create-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.accounts-table-wrapper {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.accounts-table th,
+.accounts-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.accounts-table th {
+  color: #a0aec0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.account-row-inactive td {
+  opacity: 0.6;
+}
+
+.account-self-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: rgba(66, 153, 225, 0.25);
+  color: #90cdf4;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.account-role-badge,
+.account-status-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.account-role-badge.role-admin {
+  background: rgba(237, 137, 54, 0.25);
+  color: #fbd38d;
+}
+
+.account-role-badge.role-officer {
+  background: rgba(66, 153, 225, 0.25);
+  color: #90cdf4;
+}
+
+.account-role-badge.role-user {
+  background: rgba(160, 174, 192, 0.2);
+  color: #e2e8f0;
+}
+
+.account-status-badge.active {
+  background: rgba(72, 187, 120, 0.22);
+  color: #9ae6b4;
+}
+
+.account-status-badge.inactive {
+  background: rgba(245, 101, 101, 0.22);
+  color: #feb2b2;
+}
+
+.account-delete-btn {
+  background: rgba(229, 62, 62, 0.22);
+  color: #feb2b2;
+  border: 1px solid rgba(252, 129, 129, 0.4);
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-delete-btn:hover:not(:disabled) {
+  background: rgba(229, 62, 62, 0.38);
+}
+
+.account-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.account-muted {
+  color: #a0aec0;
+  padding: 12px 0;
+}
+
+.audit-log-section {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+}
+
+.audit-log-section h3 {
+  font-size: 14px;
+  color: #cbd5e0;
+  margin-bottom: 10px;
+}
+
+.audit-log-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.audit-log-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+
+.audit-action {
+  background: rgba(66, 153, 225, 0.2);
+  color: #90cdf4;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.audit-time {
+  margin-left: auto;
+  color: #a0aec0;
+  font-size: 11.5px;
+}
+
+.account-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1100;
+  padding: 16px;
+}
+
+.account-modal {
+  background: linear-gradient(145deg, #2d3748 0%, #1a202c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 440px;
+  width: 100%;
+  text-align: left;
+  color: #f7fafc;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.account-modal h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.account-modal-note {
+  color: #cbd5e0;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+.account-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.account-modal-cancel-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f7fafc;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.account-modal-confirm-btn {
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-modal-confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

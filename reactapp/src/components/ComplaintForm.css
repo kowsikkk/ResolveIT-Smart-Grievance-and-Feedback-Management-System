@@ -202,6 +202,18 @@
   box-shadow: 0 4px 12px rgba(56, 161, 105, 0.3);
 }
 
+.error-banner {
+  background: rgba(229, 62, 62, 0.16);
+  color: #feb2b2;
+  padding: 14px 18px;
+  border-radius: 10px;
+  text-align: center;
+  margin-bottom: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid rgba(254, 178, 178, 0.35);
+}
+
 .submit-btn {
   width: 100%;
   background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
@@ -222,6 +234,13 @@
   transform: translateY(-2px);
   box-shadow: 0 8px 25px rgba(66, 153, 225, 0.4);
   background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+}
+
+.submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .anonymous-notice {
